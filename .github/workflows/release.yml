@@ -10,6 +10,7 @@ permissions:
 
 jobs:
   release:
+    name: release (${{ matrix.name }})
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
