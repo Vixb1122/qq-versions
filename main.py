@@ -2,6 +2,7 @@ import argparse
 import hashlib
 import os
 import re
+import time
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 from functools import lru_cache
@@ -24,6 +25,8 @@ SIGN_HEADERS = {
     "content-type": "application/json",
     "x-oidb": '{"uint32_command":"0x9b8e","uint32_service_type":1}',
 }
+
+DOWNLOAD_ATTEMPTS = 8
 
 PLATFORMS = {
     "windows-nt": {
@@ -202,15 +205,75 @@ def release_exists(platform: str, version: str) -> bool:
     return True
 
 
-def download_and_hash(url: str, file_path: Path) -> str:
-    hasher = hashlib.sha256()
-    with httpx.stream("GET", url, follow_redirects=True, timeout=300) as response:
+def _download_resumable(url: str, file_path: Path):
+    existing_size = file_path.stat().st_size if file_path.exists() else 0
+    headers = {}
+    if existing_size:
+        headers["Range"] = f"bytes={existing_size}-"
+
+    with httpx.stream(
+        "GET",
+        url,
+        headers=headers,
+        follow_redirects=True,
+        timeout=300,
+    ) as response:
+        if response.status_code == 416:
+            content_range = response.headers.get("Content-Range", "")
+            if content_range == f"bytes */{existing_size}":
+                return
+            file_path.unlink(missing_ok=True)
+            raise httpx.RemoteProtocolError("range not satisfiable; restarting download")
+
         response.raise_for_status()
-        with open(file_path, "wb") as f:
+        mode = "ab" if existing_size and response.status_code == 206 else "wb"
+        with open(file_path, mode) as f:
             for chunk in response.iter_bytes():
                 f.write(chunk)
-                hasher.update(chunk)
-    return hasher.hexdigest()
+
+
+def download_and_hash(
+    raw_url: str,
+    signed_url: str,
+    file_path: Path,
+) -> tuple[str, str]:
+    attempt = 0
+    current_url = signed_url
+
+    while True:
+        attempt += 1
+        try:
+            _download_resumable(current_url, file_path)
+            break
+        except (httpx.TransportError, httpx.HTTPStatusError) as exc:
+            retryable_status = (
+                isinstance(exc, httpx.HTTPStatusError)
+                and (
+                    exc.response.status_code == 403
+                    or exc.response.status_code == 429
+                    or exc.response.status_code >= 500
+                )
+            )
+            retryable = isinstance(exc, httpx.TransportError) or retryable_status
+            if not retryable or attempt >= DOWNLOAD_ATTEMPTS:
+                raise
+            delay = min(2 ** (attempt - 1), 30)
+            print(
+                f"download interrupted ({exc}); retrying "
+                f"{attempt + 1}/{DOWNLOAD_ATTEMPTS} in {delay}s"
+            )
+            time.sleep(delay)
+            if (
+                isinstance(exc, httpx.HTTPStatusError)
+                and exc.response.status_code == 403
+            ):
+                current_url = get_signed_link(raw_url)
+
+    hasher = hashlib.sha256()
+    with open(file_path, "rb") as f:
+        for chunk in iter(lambda: f.read(1024 * 1024), b""):
+            hasher.update(chunk)
+    return hasher.hexdigest(), current_url
 
 
 def generate_release_note():
@@ -272,11 +335,11 @@ def process_platform(platform: str, write_output: bool = True):
         install_path = build_dir / file_name
 
         print(f"downloading {file_name} ...")
-        digest = download_and_hash(signed_link, install_path)
+        digest, signed_link = download_and_hash(raw_url, signed_link, install_path)
         state["assets"].append(
             {
                 "file": file_name,
-                "download_link": signed_link,
+                "download_link": raw_url,
                 "SHA256": digest,
                 "last_modified": str(modified),
             }
