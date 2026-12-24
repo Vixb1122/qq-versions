@@ -11,11 +11,9 @@ from urllib.parse import urlparse
 
 import httpx
 
-PC_CONFIG_URL = (
-    "https://qq-web.cdn-go.cn/im.qq.com_new/latest/rainbow/pcConfig.json"
-)
+PC_CONFIG_URL = "https://cdn-go.cn/qq-web/im.qq.com_new/latest/rainbow/pcConfig.json"
 MOBILE_CONFIG_URL = (
-    "https://qq-web.cdn-go.cn/im.qq.com_new/latest/rainbow/mobileConfig.json"
+    "https://cdn-go.cn/qq-web/im.qq.com_new/latest/rainbow/mobileConfig.json"
 )
 SIGN_URL = (
     "https://im.qq.com/http2rpc/gotrpc/noauth/trpc.qqntv2.urlsign.UrlSign/GetSign"

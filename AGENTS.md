@@ -58,7 +58,7 @@ Important conventions:
 
 Official endpoints:
 
-- Desktop config: `pcConfig.json` under `https://qq-web.cdn-go.cn/im.qq.com_new/latest/rainbow/`
+- Desktop config: `pcConfig.json` under `https://cdn-go.cn/qq-web/im.qq.com_new/latest/rainbow/`
 - Mobile config: `mobileConfig.json` under the same base path
 - Signing endpoint: `https://im.qq.com/http2rpc/gotrpc/noauth/trpc.qqntv2.urlsign.UrlSign/GetSign`
 
