@@ -92,7 +92,7 @@ When building:
 - `main.py`: all archive logic, platform selectors, version parsing, signing, hashing, release note generation.
 - `stats.py`: aggregates per-platform total and latest release download counts into `stats.json`.
 - `.github/workflows/release.yml`: runs every 6 hours; platform matrix and release upload.
-- `.github/workflows/stats.yml`: runs daily; updates `stats.json` and commits it.
+- `.github/workflows/stats.yml`: runs every 3 hours; updates `stats.json` and commits only when download counts change.
 - `README.md`, `README.zh-CN.md`: user-facing English and Chinese documentation, with dynamic download badges.
 - `pyproject.toml`, `.python-version`: Python project metadata and runtime version.
 - `LICENSE`: MIT license.

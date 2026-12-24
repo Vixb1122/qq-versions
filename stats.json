@@ -11,13 +11,12 @@
     "latest": 1,
     "total": 2
   },
-  "updated_at": "2026-12-24T17:59:45Z",
   "windows_legacy": {
     "latest": 1,
     "total": 1
   },
   "windows_nt": {
-    "latest": 4,
-    "total": 7
+    "latest": 5,
+    "total": 8
   }
 }

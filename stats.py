@@ -1,6 +1,5 @@
 import json
 import os
-from datetime import datetime, timezone
 from pathlib import Path
 
 from main import PLATFORMS, log, log_http_error, request_with_retry
@@ -77,7 +76,6 @@ def compute_stats(releases: list[dict]) -> dict:
             f"released_at={release.get('published_at') or release.get('created_at')}"
         )
 
-    stats["updated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     return stats
 
 
