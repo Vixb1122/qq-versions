@@ -1,0 +1,19 @@
+# QQ Version Archive
+
+[English](README.md) | [简体中文](README.zh-CN.md)
+
+[![Release](https://github.com/Vixb1122/qq-versions/actions/workflows/release.yml/badge.svg)](https://github.com/Vixb1122/qq-versions/actions/workflows/release.yml)
+
+This project uses `GitHub Actions` to automatically check for updates **every 6 hours**, download the latest QQ installers, and publish them to the [Releases](https://github.com/Vixb1122/qq-versions/releases) section of the repository.
+
+Archived platforms:
+
+- QQ-NT for Windows (x86, x64, ARM64)
+- QQ-Legacy for Windows
+- QQ for Linux (AppImage, deb, rpm, LoongArch, MIPS — only links matching `Linux.version`)
+- QQ for macOS
+- QQ for Android (x64)
+
+Version information is read from the official QQ configuration files, and download links are signed through the official `GetSign` endpoint before downloading.
+
+Only official release updates are tracked. This project is released under the [MIT License](./LICENSE). The installers belong to their respective owners. This project is for archival purposes only and does not modify any files.
