@@ -3,6 +3,7 @@
 [English](README.md) | [简体中文](README.zh-CN.md)
 
 [![Release](https://github.com/Vixb1122/qq-versions/actions/workflows/release.yml/badge.svg)](https://github.com/Vixb1122/qq-versions/actions/workflows/release.yml)
+[![Stats](https://github.com/Vixb1122/qq-versions/actions/workflows/stats.yml/badge.svg)](https://github.com/Vixb1122/qq-versions/actions/workflows/stats.yml)
 
 This project uses `GitHub Actions` to automatically check for updates **every 6 hours**, download the latest QQ installers, and publish them to the [Releases](https://github.com/Vixb1122/qq-versions/releases) section of the repository.
 

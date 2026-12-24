@@ -3,6 +3,7 @@
 [English](README.md) | [简体中文](README.zh-CN.md)
 
 [![Release](https://github.com/Vixb1122/qq-versions/actions/workflows/release.yml/badge.svg)](https://github.com/Vixb1122/qq-versions/actions/workflows/release.yml)
+[![Stats](https://github.com/Vixb1122/qq-versions/actions/workflows/stats.yml/badge.svg)](https://github.com/Vixb1122/qq-versions/actions/workflows/stats.yml)
 
 项目使用 `GitHub Actions` **每 6 小时**自动检测更新，下载 QQ 最新版本安装包，并推送至仓库 [Releases](https://github.com/Vixb1122/qq-versions/releases)
 
