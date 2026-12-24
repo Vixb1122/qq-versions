@@ -18,14 +18,10 @@ jobs:
         include:
           - platform: windows-nt
             name: QQ-NT for Windows
-          - platform: windows-legacy
-            name: QQ-Legacy for Windows
           - platform: linux
             name: QQ for Linux
           - platform: macos
             name: QQ for macOS
-          - platform: android
-            name: QQ for Android
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:

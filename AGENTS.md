@@ -20,10 +20,8 @@ python main.py
 
 # Process a single platform
 python main.py windows-nt
-python main.py windows-legacy
 python main.py linux
 python main.py macos
-python main.py android
 
 # Syntax check
 python -m py_compile main.py
@@ -38,28 +36,24 @@ Platforms are defined in `PLATFORMS` in `main.py`:
 | Platform | Name | Version source | Artifacts |
 | --- | --- | --- | --- |
 | `windows-nt` | QQ-NT for Windows | `Windows.version` + `Windows.updateDate` | ARM64, x86, x64 exe |
-| `windows-legacy` | QQ-Legacy for Windows | Parsed from `Windows.downloadUrl` | exe |
 | `linux` | QQ for Linux | `Linux.version` + `Linux.updateDate` | AppImage, deb, rpm, LoongArch; MIPS when matching |
 | `macos` | QQ for macOS | Parsed from `macOS.downloadUrl` + `macOS.updateDate` | dmg |
-| `android` | QQ for Android | Parsed from `android.x64Link` | x64 apk |
 
 Important conventions:
 
 - For `windows-nt`, `linux`, and `macos`, append `updateDate` in `yyMMdd` format (without hyphens) to the version, e.g. `9.9.38.261216`.
-- `windows-legacy` extracts the version from the executable URL, e.g. `QQ9.7.25.29417.exe` -> `9.7.25.29417`.
-- `android` extracts the version from the APK URL prefix, e.g. `9.5.0.44475_<hash>.apk` -> `9.5.0.44475`.
+- `macos` extracts the version from the DMG URL, e.g. `QQ_7.0.6.dmg` -> `7.0.6`, then appends `updateDate` as above.
 - For `linux`, only keep links whose URL version matches `Linux.version`. Currently `mipsDownloadUrl` (`3.2.32`) differs from `Linux.version` (`3.2.36`) and is skipped.
 - Release tags distinguish platforms: `<platform>-v<version>`. Release titles use `<Name> Version <version>`.
 - Artifact filenames do NOT include the platform name. They start with uppercase `QQ_`:
   - With suffix: `QQ_<version>_<suffix>` (e.g. `QQ_9.9.38.261216_x64.exe`)
-  - Without suffix: `QQ_<version><extension>` (e.g. `QQ_9.7.25.29417.exe`, `QQ_7.0.6.261216.dmg`)
+  - Without suffix: `QQ_<version><extension>` (e.g. `QQ_7.0.6.261216.dmg`)
 
 ## Network and request constraints
 
 Official endpoints:
 
 - Desktop config: `pcConfig.json` under `https://cdn-go.cn/qq-web/im.qq.com_new/latest/rainbow/`
-- Mobile config: `mobileConfig.json` under the same base path
 - Signing endpoint: `https://im.qq.com/http2rpc/gotrpc/noauth/trpc.qqntv2.urlsign.UrlSign/GetSign`
 
 Keep request headers minimal:

@@ -12,9 +12,6 @@ from urllib.parse import urlparse
 import httpx
 
 PC_CONFIG_URL = "https://cdn-go.cn/qq-web/im.qq.com_new/latest/rainbow/pcConfig.json"
-MOBILE_CONFIG_URL = (
-    "https://cdn-go.cn/qq-web/im.qq.com_new/latest/rainbow/mobileConfig.json"
-)
 SIGN_URL = (
     "https://im.qq.com/http2rpc/gotrpc/noauth/trpc.qqntv2.urlsign.UrlSign/GetSign"
 )
@@ -56,14 +53,6 @@ PLATFORMS = {
             {"url": ("Windows", "ntDownloadX64Url"), "suffix": "x64.exe"},
         ],
     },
-    "windows-legacy": {
-        "name": "QQ-Legacy for Windows",
-        "config_url": PC_CONFIG_URL,
-        "version_from_url": True,
-        "assets": [
-            {"url": ("Windows", "downloadUrl"), "suffix": ""},
-        ],
-    },
     "linux": {
         "name": "QQ for Linux",
         "config_url": PC_CONFIG_URL,
@@ -91,14 +80,6 @@ PLATFORMS = {
         "update_date": ("macOS", "updateDate"),
         "assets": [
             {"url": ("macOS", "downloadUrl"), "suffix": ""},
-        ],
-    },
-    "android": {
-        "name": "QQ for Android",
-        "config_url": MOBILE_CONFIG_URL,
-        "version_from_url": True,
-        "assets": [
-            {"url": ("android", "x64Link"), "suffix": "x64.apk"},
         ],
     },
 }
