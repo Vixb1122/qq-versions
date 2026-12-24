@@ -171,20 +171,22 @@ def request_with_retry(method: str, url: str, **kwargs) -> httpx.Response:
 
 @lru_cache(maxsize=None)
 def fetch_config(config_url: str) -> dict:
-    log(f"fetch config: {config_url}")
-    response = request_with_retry("GET", config_url, timeout=30)
+    separator = "&" if "?" in config_url else "?"
+    request_url = f"{config_url}{separator}_={int(time.time())}"
+    log(f"fetch config: {request_url}")
+    response = request_with_retry("GET", request_url, timeout=30)
     if response.is_error:
-        log_http_error(f"config request failed: {config_url}", response)
+        log_http_error(f"config request failed: {request_url}", response)
     response.raise_for_status()
     log(
-        f"config response: url={config_url} status={response.status_code} "
+        f"config response: url={request_url} status={response.status_code} "
         f"headers=[{format_headers(response)}]"
     )
     try:
         return response.json()
     except Exception:
         log(
-            f"config parse failed: url={config_url} "
+            f"config parse failed: url={request_url} "
             f"body={response.text[:500]!r}"
         )
         raise
