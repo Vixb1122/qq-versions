@@ -16,4 +16,6 @@ Archived platforms:
 
 Version information is read from the official QQ configuration files, and download links are signed through the official `GetSign` endpoint before downloading.
 
+Reference project: [wechat-windows-versions](https://github.com/cscnk52/wechat-windows-versions)
+
 Only official release updates are tracked. This project is released under the [MIT License](./LICENSE). The installers belong to their respective owners. This project is for archival purposes only and does not modify any files.
