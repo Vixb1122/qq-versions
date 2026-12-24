@@ -106,6 +106,7 @@ PLATFORMS = {
 state = {
     "platform": "",
     "version": "",
+    "file_version": "",
     "assets": [],
 }
 
@@ -256,12 +257,17 @@ def resolve_assets(platform: str) -> tuple[str, list[dict]]:
     assert assets, f"no matching assets found for {platform}"
     assert len(versions) == 1, f"mixed versions found: {versions}"
     version = versions.pop()
+    file_version = version
     if update_date:
-        version = f"{version}.{update_date.replace('-', '')}"
+        date_part = update_date.replace("-", "")[-6:]
+        version = f"{version}.{date_part}"
+        file_version = f"{file_version}_{date_part}"
+    for asset in assets:
+        asset["file_version"] = file_version
     log(
         f"resolved config: platform={platform} config_version={config_version} "
         f"update_date={update_date} final_version={version} "
-        f"assets={len(assets)}"
+        f"file_version={file_version} assets={len(assets)}"
     )
     return version, assets
 
@@ -477,21 +483,25 @@ def write_github_output(updated: bool):
     if github_output:
         log(
             f"write GITHUB_OUTPUT: version={state.get('version', '')} "
+            f"file_version={state.get('file_version', '')} "
             f"updated={str(updated).lower()}"
         )
         with open(github_output, "a", encoding="utf-8") as f:
             f.write(f"version={state.get('version', '')}\n")
+            f.write(f"file_version={state.get('file_version', '')}\n")
             f.write(f"updated={str(updated).lower()}\n")
 
 
 def process_platform(platform: str, write_output: bool = True):
     state["platform"] = platform
     state["version"] = ""
+    state["file_version"] = ""
     state["assets"] = []
 
     log(f"platform start: {platform} ({PLATFORMS[platform]['name']})")
     version, assets = resolve_assets(platform)
     state["version"] = version
+    state["file_version"] = assets[0]["file_version"]
     log(f"{platform}: version {version}")
 
     if release_exists(platform, version):
@@ -508,11 +518,12 @@ def process_platform(platform: str, write_output: bool = True):
         log(f"[{index}/{len(assets)}] asset start: raw_url={raw_url}")
         signed_link = get_signed_link(raw_url)
         modified = get_last_modified(signed_link)
+        file_version = item.get("file_version", version)
         if item["suffix"]:
-            file_name = f"QQ_{version}_{item['suffix']}"
+            file_name = f"QQ_{file_version}_{item['suffix']}"
         else:
             extension = Path(urlparse(raw_url).path).suffix
-            file_name = f"QQ_{version}{extension}"
+            file_name = f"QQ_{file_version}{extension}"
         install_path = build_dir / file_name
 
         log(f"[{index}/{len(assets)}] downloading {file_name} ...")

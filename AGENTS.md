@@ -45,14 +45,14 @@ Platforms are defined in `PLATFORMS` in `main.py`:
 
 Important conventions:
 
-- For `windows-nt`, `linux`, and `macos`, append `updateDate` without hyphens to the version, e.g. `9.9.38.20261216`.
+- For `windows-nt`, `linux`, and `macos`, append `updateDate` in `yyMMdd` format (without hyphens) to the version: `.yyMMdd` for tags and release notes (e.g. `9.9.38.261216`), `_yyMMdd` for artifact filenames (e.g. `QQ_9.9.38_261216_x64.exe`).
 - `windows-legacy` extracts the version from the executable URL, e.g. `QQ9.7.25.29417.exe` -> `9.7.25.29417`.
 - `android` extracts the version from the APK URL prefix, e.g. `9.5.0.44475_<hash>.apk` -> `9.5.0.44475`.
 - For `linux`, only keep links whose URL version matches `Linux.version`. Currently `mipsDownloadUrl` (`3.2.32`) differs from `Linux.version` (`3.2.36`) and is skipped.
 - Release tags distinguish platforms: `<platform>-v<version>`. Release titles use `<Name> Version <version>`.
 - Artifact filenames do NOT include the platform name. They start with uppercase `QQ_`:
-  - With suffix: `QQ_<version>_<suffix>` (e.g. `QQ_9.9.38.20261216_x64.exe`)
-  - Without suffix: `QQ_<version><extension>` (e.g. `QQ_9.7.25.29417.exe`, `QQ_7.0.6.20261216.dmg`)
+  - With suffix: `QQ_<file_version>_<suffix>` (e.g. `QQ_9.9.38_261216_x64.exe`)
+  - Without suffix: `QQ_<file_version><extension>` (e.g. `QQ_9.7.25.29417.exe`, `QQ_7.0.6_261216.dmg`)
 
 ## Network and request constraints
 
@@ -84,8 +84,8 @@ When building:
 2. Sign each asset URL and read `Last-Modified` via `HEAD`.
 3. Stream download to `build/` and compute SHA256 during download.
 4. Write `build/releaseNote.md`.
-5. Write `version` and `updated` to `GITHUB_OUTPUT` when running in Actions.
-6. `ncipollo/release-action` uploads `build/QQ_<version>*` using the tag/title from the matrix.
+5. Write `version`, `file_version`, and `updated` to `GITHUB_OUTPUT` when running in Actions.
+6. `ncipollo/release-action` uploads `build/QQ_<file_version>*` using the tag/title from the matrix.
 
 ## Repository structure
 

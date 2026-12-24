@@ -1,22 +1,22 @@
 {
   "android": {
-    "latest": 1,
-    "total": 2
+    "latest": 0,
+    "total": 0
   },
   "linux": {
-    "latest": 4,
-    "total": 8
+    "latest": 0,
+    "total": 0
   },
   "macos": {
-    "latest": 1,
-    "total": 2
+    "latest": 0,
+    "total": 0
   },
   "windows_legacy": {
-    "latest": 1,
-    "total": 1
+    "latest": 0,
+    "total": 0
   },
   "windows_nt": {
-    "latest": 5,
-    "total": 8
+    "latest": 0,
+    "total": 0
   }
 }

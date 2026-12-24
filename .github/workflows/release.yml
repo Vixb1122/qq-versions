@@ -48,7 +48,7 @@ jobs:
         with:
           tag: ${{ matrix.platform }}-v${{ steps.check.outputs.version }}
           name: ${{ matrix.name }} Version ${{ steps.check.outputs.version }}
-          artifacts: build/QQ_${{ steps.check.outputs.version }}*
+          artifacts: build/QQ_${{ steps.check.outputs.file_version }}*
           bodyFile: build/releaseNote.md
           immutableCreate: true
           makeLatest: true
