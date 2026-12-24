@@ -27,6 +27,8 @@ SIGN_HEADERS = {
 }
 
 DOWNLOAD_ATTEMPTS = 8
+REQUEST_ATTEMPTS = 6
+RETRYABLE_STATUS_CODES = {429, 500, 502, 503, 504}
 
 PLATFORMS = {
     "windows-nt": {
@@ -101,9 +103,37 @@ def get_by_path(config: dict, path: tuple[str, ...]):
     return value
 
 
+def request_with_retry(method: str, url: str, **kwargs) -> httpx.Response:
+    for attempt in range(1, REQUEST_ATTEMPTS + 1):
+        try:
+            response = httpx.request(method, url, **kwargs)
+            if (
+                response.status_code in RETRYABLE_STATUS_CODES
+                and attempt < REQUEST_ATTEMPTS
+            ):
+                delay = min(2 ** (attempt - 1), 30)
+                print(
+                    f"{method} {url} returned {response.status_code}; retrying "
+                    f"{attempt + 1}/{REQUEST_ATTEMPTS} in {delay}s"
+                )
+                time.sleep(delay)
+                continue
+            return response
+        except httpx.TransportError as exc:
+            if attempt >= REQUEST_ATTEMPTS:
+                raise
+            delay = min(2 ** (attempt - 1), 30)
+            print(
+                f"{method} {url} failed ({exc}); retrying "
+                f"{attempt + 1}/{REQUEST_ATTEMPTS} in {delay}s"
+            )
+            time.sleep(delay)
+    raise RuntimeError("request retry loop exited unexpectedly")
+
+
 @lru_cache(maxsize=None)
 def fetch_config(config_url: str) -> dict:
-    response = httpx.get(config_url, timeout=30)
+    response = request_with_retry("GET", config_url, timeout=30)
     response.raise_for_status()
     return response.json()
 
@@ -160,7 +190,8 @@ def resolve_assets(platform: str) -> tuple[str, list[dict]]:
 
 
 def get_signed_link(url: str) -> str:
-    response = httpx.post(
+    response = request_with_retry(
+        "POST",
         SIGN_URL,
         headers=SIGN_HEADERS,
         json={"url": url},
@@ -175,7 +206,7 @@ def get_signed_link(url: str) -> str:
 
 
 def get_last_modified(url: str) -> datetime:
-    response = httpx.head(url, follow_redirects=True, timeout=30)
+    response = request_with_retry("HEAD", url, follow_redirects=True, timeout=30)
     response.raise_for_status()
     time_text = response.headers.get("Last-Modified")
     assert time_text, "Last-Modified header not found"
@@ -194,7 +225,8 @@ def release_exists(platform: str, version: str) -> bool:
     if token:
         headers["Authorization"] = f"Bearer {token}"
 
-    response = httpx.get(
+    response = request_with_retry(
+        "GET",
         f"https://api.github.com/repos/{repo}/releases/tags/{tag}",
         headers=headers,
         timeout=30,
