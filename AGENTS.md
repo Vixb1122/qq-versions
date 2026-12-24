@@ -71,6 +71,7 @@ Keep request headers minimal:
 - `GITHUB_TOKEN` is used as a bearer token when available.
 - HTTP 404 means the release is missing and should be built.
 - Existing tag means the job skips downloading and outputs `updated=false`.
+- `has_newer_release_date(platform, update_date)` lists releases and compares the config's `updateDate` (as `yyMMdd`) against the date suffix of existing tags for the same platform. If any tag is newer, the config is considered stale (e.g. expired CDN cache) and the job skips downloading, outputting `updated=false`.
 
 When building:
 

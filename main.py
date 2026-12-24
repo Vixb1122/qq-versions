@@ -87,6 +87,7 @@ PLATFORMS = {
 state = {
     "platform": "",
     "version": "",
+    "update_date": "",
     "assets": [],
 }
 
@@ -217,6 +218,7 @@ def resolve_assets(platform: str) -> tuple[str, list[dict]]:
     if info.get("update_date"):
         update_date = get_by_path(config, info["update_date"])
         assert update_date, "updateDate not found"
+    state["update_date"] = update_date or ""
 
     for asset in info["assets"]:
         raw_url = get_by_path(config, asset["url"])
@@ -299,19 +301,23 @@ def release_tag(platform: str, version: str) -> str:
     return f"{platform}-v{version}"
 
 
-def release_exists(platform: str, version: str) -> bool:
-    repo = os.getenv("GITHUB_REPOSITORY", "Vixb1122/qq-versions")
-    tag = release_tag(platform, version)
+def github_headers() -> dict[str, str]:
     headers = {}
     token = os.getenv("GITHUB_TOKEN")
     if token:
         headers["Authorization"] = f"Bearer {token}"
+    return headers
+
+
+def release_exists(platform: str, version: str) -> bool:
+    repo = os.getenv("GITHUB_REPOSITORY", "Vixb1122/qq-versions")
+    tag = release_tag(platform, version)
 
     log(f"check release: repo={repo} tag={tag}")
     response = request_with_retry(
         "GET",
         f"https://api.github.com/repos/{repo}/releases/tags/{tag}",
-        headers=headers,
+        headers=github_headers(),
         timeout=30,
     )
     if response.status_code == 404:
@@ -322,6 +328,53 @@ def release_exists(platform: str, version: str) -> bool:
     response.raise_for_status()
     log(f"release exists: tag={tag}")
     return True
+
+
+def parse_date_part(text: str) -> datetime | None:
+    if not re.fullmatch(r"\d{6}", text):
+        return None
+    try:
+        return datetime.strptime(text, "%y%m%d")
+    except ValueError:
+        return None
+
+
+def has_newer_release_date(platform: str, update_date: str) -> bool:
+    repo = os.getenv("GITHUB_REPOSITORY", "Vixb1122/qq-versions")
+    config_date = parse_date_part(update_date.replace("-", "")[-6:])
+    assert config_date, f"invalid updateDate: {update_date}"
+    prefix = f"{platform}-v"
+    headers = github_headers()
+    page = 1
+    while True:
+        log(f"list releases: repo={repo} platform={platform} page={page}")
+        response = request_with_retry(
+            "GET",
+            f"https://api.github.com/repos/{repo}/releases",
+            headers=headers,
+            params={"per_page": 100, "page": page},
+            timeout=30,
+        )
+        if response.is_error:
+            log_http_error(f"list releases failed: repo={repo} page={page}", response)
+        response.raise_for_status()
+        batch = response.json()
+        for release in batch:
+            if release.get("draft"):
+                continue
+            tag = release.get("tag_name", "")
+            if not tag.startswith(prefix):
+                continue
+            tag_date = parse_date_part(tag.rsplit(".", 1)[-1])
+            if tag_date and tag_date > config_date:
+                log(
+                    f"skip stale config: platform={platform} "
+                    f"config_date={update_date} newer_tag={tag}"
+                )
+                return True
+        if len(batch) < 100:
+            return False
+        page += 1
 
 
 def _download_resumable(url: str, file_path: Path):
@@ -480,6 +533,11 @@ def process_platform(platform: str, write_output: bool = True):
 
     if release_exists(platform, version):
         log(f"{platform} version {version} is up to date")
+        if write_output:
+            write_github_output(False)
+        return
+
+    if has_newer_release_date(platform, state["update_date"]):
         if write_output:
             write_github_output(False)
         return
