@@ -90,8 +90,10 @@ When building:
 ## Repository structure
 
 - `main.py`: all archive logic, platform selectors, version parsing, signing, hashing, release note generation.
+- `stats.py`: aggregates per-platform total and latest release download counts into `stats.json`.
 - `.github/workflows/release.yml`: runs every 6 hours; platform matrix and release upload.
-- `README.md`, `README.zh-CN.md`: user-facing English and Chinese documentation.
+- `.github/workflows/stats.yml`: runs daily; updates `stats.json` and commits it.
+- `README.md`, `README.zh-CN.md`: user-facing English and Chinese documentation, with dynamic download badges.
 - `pyproject.toml`, `.python-version`: Python project metadata and runtime version.
 - `LICENSE`: MIT license.
 
