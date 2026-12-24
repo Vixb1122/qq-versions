@@ -27,6 +27,22 @@ SIGN_HEADERS = {
 DOWNLOAD_ATTEMPTS = 8
 REQUEST_ATTEMPTS = 6
 RETRYABLE_STATUS_CODES = {429, 500, 502, 503, 504}
+LOG_RESPONSE_HEADERS = (
+    "date",
+    "age",
+    "cache-control",
+    "etag",
+    "last-modified",
+    "vary",
+    "server",
+    "x-cache-lookup",
+    "x-nws-log-uuid",
+    "content-type",
+    "content-length",
+    "content-range",
+    "accept-ranges",
+    "retry-after",
+)
 
 PLATFORMS = {
     "windows-nt": {
@@ -94,6 +110,45 @@ state = {
 }
 
 
+def log(message: str):
+    timestamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    print(f"[{timestamp}] {message}", flush=True)
+
+
+def safe_url(url: str) -> str:
+    parsed = urlparse(url)
+    return f"{parsed.scheme}://{parsed.netloc}{parsed.path}"
+
+
+def format_headers(response: httpx.Response, header_names=LOG_RESPONSE_HEADERS) -> str:
+    parts = []
+    for name in header_names:
+        value = response.headers.get(name)
+        if value is not None:
+            parts.append(f"{name}={value}")
+    return " ".join(parts) if parts else "(none)"
+
+
+def response_body_preview(response: httpx.Response, limit: int = 300) -> str:
+    try:
+        content = response.read()
+    except Exception:
+        return ""
+    if not content:
+        return ""
+    return content[:limit].decode("utf-8", errors="replace").replace("\n", " ")
+
+
+def log_http_error(context: str, response: httpx.Response):
+    headers = format_headers(response, tuple(response.headers.keys()))
+    body = response_body_preview(response)
+    log(
+        f"{context}: status={response.status_code} "
+        f"url={safe_url(str(response.request.url))} headers=[{headers}] "
+        f"body={body!r}"
+    )
+
+
 def get_by_path(config: dict, path: tuple[str, ...]):
     value = config
     for key in path:
@@ -110,19 +165,23 @@ def request_with_retry(method: str, url: str, **kwargs) -> httpx.Response:
                 and attempt < REQUEST_ATTEMPTS
             ):
                 delay = min(2 ** (attempt - 1), 30)
-                print(
-                    f"{method} {url} returned {response.status_code}; retrying "
-                    f"{attempt + 1}/{REQUEST_ATTEMPTS} in {delay}s"
+                log(
+                    f"{method} {safe_url(url)} returned {response.status_code}; "
+                    f"retrying {attempt + 1}/{REQUEST_ATTEMPTS} in {delay}s"
                 )
                 time.sleep(delay)
                 continue
             return response
         except httpx.TransportError as exc:
             if attempt >= REQUEST_ATTEMPTS:
+                log(
+                    f"{method} {safe_url(url)} failed permanently after "
+                    f"{attempt} attempts ({exc!r})"
+                )
                 raise
             delay = min(2 ** (attempt - 1), 30)
-            print(
-                f"{method} {url} failed ({exc}); retrying "
+            log(
+                f"{method} {safe_url(url)} failed ({exc!r}); retrying "
                 f"{attempt + 1}/{REQUEST_ATTEMPTS} in {delay}s"
             )
             time.sleep(delay)
@@ -131,9 +190,23 @@ def request_with_retry(method: str, url: str, **kwargs) -> httpx.Response:
 
 @lru_cache(maxsize=None)
 def fetch_config(config_url: str) -> dict:
+    log(f"fetch config: {config_url}")
     response = request_with_retry("GET", config_url, timeout=30)
+    if response.is_error:
+        log_http_error(f"config request failed: {config_url}", response)
     response.raise_for_status()
-    return response.json()
+    log(
+        f"config response: url={config_url} status={response.status_code} "
+        f"headers=[{format_headers(response)}]"
+    )
+    try:
+        return response.json()
+    except Exception:
+        log(
+            f"config parse failed: url={config_url} "
+            f"body={response.text[:500]!r}"
+        )
+        raise
 
 
 def extract_version_from_url(url: str) -> str:
@@ -147,6 +220,7 @@ def extract_version_from_url(url: str) -> str:
 
 def resolve_assets(platform: str) -> tuple[str, list[dict]]:
     info = PLATFORMS[platform]
+    log(f"resolve platform: {platform} ({info['name']})")
     config = fetch_config(info["config_url"])
     versions = set()
     assets = []
@@ -171,7 +245,7 @@ def resolve_assets(platform: str) -> tuple[str, list[dict]]:
             if info.get("match_url_version"):
                 url_version = extract_version_from_url(raw_url)
                 if url_version != config_version:
-                    print(
+                    log(
                         f"skip mismatched link: {raw_url} "
                         f"(version {url_version} != {config_version})"
                     )
@@ -184,10 +258,16 @@ def resolve_assets(platform: str) -> tuple[str, list[dict]]:
     version = versions.pop()
     if update_date:
         version = f"{version}.{update_date.replace('-', '')}"
+    log(
+        f"resolved config: platform={platform} config_version={config_version} "
+        f"update_date={update_date} final_version={version} "
+        f"assets={len(assets)}"
+    )
     return version, assets
 
 
 def get_signed_link(url: str) -> str:
+    log(f"sign request: {safe_url(url)}")
     response = request_with_retry(
         "POST",
         SIGN_URL,
@@ -195,18 +275,38 @@ def get_signed_link(url: str) -> str:
         json={"url": url},
         timeout=30,
     )
+    if response.is_error:
+        log_http_error(f"GetSign request failed: {safe_url(url)}", response)
     response.raise_for_status()
     payload = response.json()
-    assert payload.get("retcode") == 0, f"GetSign failed: {payload}"
     signed_link = payload.get("data", {}).get("url")
+    if payload.get("retcode") != 0 or not signed_link:
+        log(
+            f"GetSign failed: url={safe_url(url)} "
+            f"status={response.status_code} payload={payload}"
+        )
+    assert payload.get("retcode") == 0, f"GetSign failed: {payload}"
     assert signed_link, f"signed link not found: {payload}"
+    log(
+        f"sign response: url={safe_url(url)} status={response.status_code} "
+        f"retcode={payload.get('retcode')} signed_changed={signed_link != url} "
+        f"has_query={bool(urlparse(signed_link).query)}"
+    )
     return signed_link
 
 
 def get_last_modified(url: str) -> datetime:
     response = request_with_retry("HEAD", url, follow_redirects=True, timeout=30)
+    if response.is_error:
+        log_http_error(f"HEAD failed: {safe_url(url)}", response)
     response.raise_for_status()
     time_text = response.headers.get("Last-Modified")
+    log(
+        f"HEAD response: url={safe_url(url)} status={response.status_code} "
+        f"last_modified={time_text} "
+        f"content_length={response.headers.get('Content-Length')} "
+        f"accept_ranges={response.headers.get('Accept-Ranges')}"
+    )
     assert time_text, "Last-Modified header not found"
     return parsedate_to_datetime(time_text).astimezone(timezone.utc)
 
@@ -223,6 +323,7 @@ def release_exists(platform: str, version: str) -> bool:
     if token:
         headers["Authorization"] = f"Bearer {token}"
 
+    log(f"check release: repo={repo} tag={tag}")
     response = request_with_retry(
         "GET",
         f"https://api.github.com/repos/{repo}/releases/tags/{tag}",
@@ -230,8 +331,12 @@ def release_exists(platform: str, version: str) -> bool:
         timeout=30,
     )
     if response.status_code == 404:
+        log(f"release not found: tag={tag}")
         return False
+    if response.is_error:
+        log_http_error(f"release check failed: tag={tag}", response)
     response.raise_for_status()
+    log(f"release exists: tag={tag}")
     return True
 
 
@@ -240,6 +345,7 @@ def _download_resumable(url: str, file_path: Path):
     headers = {}
     if existing_size:
         headers["Range"] = f"bytes={existing_size}-"
+        log(f"resume download: file={file_path.name} offset={existing_size}B")
 
     with httpx.stream(
         "GET",
@@ -250,13 +356,28 @@ def _download_resumable(url: str, file_path: Path):
     ) as response:
         if response.status_code == 416:
             content_range = response.headers.get("Content-Range", "")
+            log(
+                f"download range not satisfiable: file={file_path.name} "
+                f"offset={existing_size}B content_range={content_range}"
+            )
             if content_range == f"bytes */{existing_size}":
+                log(f"download already complete: file={file_path.name}")
                 return
             file_path.unlink(missing_ok=True)
+            log(f"restarting download from byte 0: file={file_path.name}")
             raise httpx.RemoteProtocolError("range not satisfiable; restarting download")
 
+        if response.status_code >= 400:
+            log_http_error(f"download failed: file={file_path.name}", response)
         response.raise_for_status()
         mode = "ab" if existing_size and response.status_code == 206 else "wb"
+        log(
+            f"download response: file={file_path.name} "
+            f"status={response.status_code} "
+            f"content_length={response.headers.get('Content-Length')} "
+            f"content_range={response.headers.get('Content-Range')} "
+            f"write_mode={mode}"
+        )
         with open(file_path, mode) as f:
             for chunk in response.iter_bytes():
                 f.write(chunk)
@@ -269,10 +390,16 @@ def download_and_hash(
 ) -> tuple[str, str]:
     attempt = 0
     current_url = signed_url
+    started_at = time.monotonic()
 
     while True:
         attempt += 1
         try:
+            current_size = file_path.stat().st_size if file_path.exists() else 0
+            log(
+                f"download attempt: file={file_path.name} "
+                f"attempt={attempt}/{DOWNLOAD_ATTEMPTS} offset={current_size}B"
+            )
             _download_resumable(current_url, file_path)
             break
         except (httpx.TransportError, httpx.HTTPStatusError) as exc:
@@ -285,24 +412,43 @@ def download_and_hash(
                 )
             )
             retryable = isinstance(exc, httpx.TransportError) or retryable_status
+            current_size = file_path.stat().st_size if file_path.exists() else 0
             if not retryable or attempt >= DOWNLOAD_ATTEMPTS:
+                log(
+                    f"download failed permanently: file={file_path.name} "
+                    f"attempt={attempt}/{DOWNLOAD_ATTEMPTS} "
+                    f"downloaded={current_size}B error={exc!r}"
+                )
+                if isinstance(exc, httpx.HTTPStatusError):
+                    log_http_error(
+                        f"download HTTP failure: file={file_path.name}",
+                        exc.response,
+                    )
                 raise
             delay = min(2 ** (attempt - 1), 30)
-            print(
-                f"download interrupted ({exc}); retrying "
-                f"{attempt + 1}/{DOWNLOAD_ATTEMPTS} in {delay}s"
+            log(
+                f"download interrupted: file={file_path.name} "
+                f"attempt={attempt}/{DOWNLOAD_ATTEMPTS} "
+                f"downloaded={current_size}B error={exc!r}; "
+                f"retrying in {delay}s"
             )
             time.sleep(delay)
             if (
                 isinstance(exc, httpx.HTTPStatusError)
                 and exc.response.status_code == 403
             ):
+                log(f"refreshing signed link: {safe_url(raw_url)}")
                 current_url = get_signed_link(raw_url)
 
     hasher = hashlib.sha256()
     with open(file_path, "rb") as f:
         for chunk in iter(lambda: f.read(1024 * 1024), b""):
             hasher.update(chunk)
+    elapsed = time.monotonic() - started_at
+    log(
+        f"download complete: file={file_path.name} "
+        f"size={file_path.stat().st_size}B elapsed={elapsed:.2f}s"
+    )
     return hasher.hexdigest(), current_url
 
 
@@ -329,6 +475,10 @@ def generate_release_note():
 def write_github_output(updated: bool):
     github_output = os.getenv("GITHUB_OUTPUT")
     if github_output:
+        log(
+            f"write GITHUB_OUTPUT: version={state.get('version', '')} "
+            f"updated={str(updated).lower()}"
+        )
         with open(github_output, "a", encoding="utf-8") as f:
             f.write(f"version={state.get('version', '')}\n")
             f.write(f"updated={str(updated).lower()}\n")
@@ -339,12 +489,13 @@ def process_platform(platform: str, write_output: bool = True):
     state["version"] = ""
     state["assets"] = []
 
+    log(f"platform start: {platform} ({PLATFORMS[platform]['name']})")
     version, assets = resolve_assets(platform)
     state["version"] = version
-    print(f"{platform}: version {version}")
+    log(f"{platform}: version {version}")
 
     if release_exists(platform, version):
-        print(f"{platform} version {version} is up to date")
+        log(f"{platform} version {version} is up to date")
         if write_output:
             write_github_output(False)
         return
@@ -352,9 +503,9 @@ def process_platform(platform: str, write_output: bool = True):
     build_dir = Path("build")
     build_dir.mkdir(exist_ok=True)
 
-    for item in assets:
+    for index, item in enumerate(assets, start=1):
         raw_url = item["raw_url"]
-        print(f"official download link: {raw_url}")
+        log(f"[{index}/{len(assets)}] asset start: raw_url={raw_url}")
         signed_link = get_signed_link(raw_url)
         modified = get_last_modified(signed_link)
         if item["suffix"]:
@@ -364,7 +515,7 @@ def process_platform(platform: str, write_output: bool = True):
             file_name = f"QQ_{version}{extension}"
         install_path = build_dir / file_name
 
-        print(f"downloading {file_name} ...")
+        log(f"[{index}/{len(assets)}] downloading {file_name} ...")
         digest, signed_link = download_and_hash(raw_url, signed_link, install_path)
         state["assets"].append(
             {
@@ -374,9 +525,15 @@ def process_platform(platform: str, write_output: bool = True):
                 "last_modified": str(modified),
             }
         )
+        log(
+            f"[{index}/{len(assets)}] asset complete: file={file_name} "
+            f"size={install_path.stat().st_size}B sha256={digest} "
+            f"last_modified={modified} download_url={raw_url}"
+        )
 
     generate_release_note()
-    print(state)
+    log("release note written: build/releaseNote.md")
+    log(f"platform complete: platform={platform} state={state}")
 
     if write_output:
         write_github_output(True)
