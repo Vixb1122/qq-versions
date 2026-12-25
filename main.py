@@ -2,16 +2,18 @@ import argparse
 import hashlib
 import os
 import re
+import socket
 import time
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 from functools import lru_cache
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import urlparse, urlunparse
 
 import httpx
 
 PC_CONFIG_URL = "https://cdn-go.cn/qq-web/im.qq.com_new/latest/rainbow/pcConfig.json"
+CONFIG_CNAME = "cdn-go.cn.cloud.tc.qq.com"
 SIGN_URL = (
     "https://im.qq.com/http2rpc/gotrpc/noauth/trpc.qqntv2.urlsign.UrlSign/GetSign"
 )
@@ -112,7 +114,8 @@ def get_by_path(config: dict, path: tuple[str, ...]):
 def request_with_retry(method: str, url: str, **kwargs) -> httpx.Response:
     for attempt in range(1, REQUEST_ATTEMPTS + 1):
         try:
-            response = httpx.request(method, url, **kwargs)
+            with httpx.Client() as client:
+                response = client.request(method, url, **kwargs)
             if (
                 response.status_code in RETRYABLE_STATUS_CODES
                 and attempt < REQUEST_ATTEMPTS
@@ -141,24 +144,41 @@ def request_with_retry(method: str, url: str, **kwargs) -> httpx.Response:
     raise RuntimeError("request retry loop exited unexpectedly")
 
 
+def resolve_config_ip() -> str:
+    records = socket.getaddrinfo(CONFIG_CNAME, 443, socket.AF_INET)
+    ips = sorted({record[4][0] for record in records})
+    assert ips, f"no A record found for {CONFIG_CNAME}"
+    log(f"resolve config ip: cname={CONFIG_CNAME} ips={ips} selected={ips[0]}")
+    return ips[0]
+
+
 @lru_cache(maxsize=None)
 def fetch_config(config_url: str) -> dict:
-    separator = "&" if "?" in config_url else "?"
-    request_url = f"{config_url}{separator}_={int(time.time())}"
-    log(f"fetch config: {request_url}")
-    response = request_with_retry("GET", request_url, timeout=30)
+    parsed = urlparse(config_url)
+    host = parsed.hostname
+    assert host, f"config url has no hostname: {config_url}"
+    ip = resolve_config_ip()
+    request_url = urlunparse(parsed._replace(netloc=ip))
+    log(f"fetch config: {config_url} -> {request_url} host={host} ip={ip}")
+    response = request_with_retry(
+        "GET",
+        request_url,
+        headers={"Host": host},
+        extensions={"sni_hostname": host},
+        timeout=30,
+    )
     if response.is_error:
-        log_http_error(f"config request failed: {request_url}", response)
+        log_http_error(f"config request failed: {config_url}", response)
     response.raise_for_status()
     log(
-        f"config response: url={request_url} status={response.status_code} "
+        f"config response: url={config_url} status={response.status_code} "
         f"headers=[{format_headers(response)}]"
     )
     try:
         return response.json()
     except Exception:
         log(
-            f"config parse failed: url={request_url} "
+            f"config parse failed: url={config_url} "
             f"body={response.text[:500]!r}"
         )
         raise

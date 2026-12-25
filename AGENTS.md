@@ -50,7 +50,7 @@ Official endpoints:
 
 Keep request headers minimal:
 
-- Config requests need no custom headers; `fetch_config` appends a `_=<unix timestamp>` query parameter to bypass stale `cdn-go.cn` CDN cache entries.
+- Config requests bypass stale `cdn-go.cn` edge caches by resolving `cdn-go.cn.cloud.tc.qq.com` to an IPv4 address and requesting that IP with `Host: cdn-go.cn` and TLS SNI `cdn-go.cn` (as in the Scoop `qq-nt` manifest). Do not add other custom headers.
 - `GetSign` requires only `content-type: application/json` and `x-oidb: {"uint32_command":"0x9b8e","uint32_service_type":1}`.
 - Download URLs from `qqdl.gtimg.cn` generally require the `GetSign` signed URL. Do not add cookies, referer, origin, or browser fingerprint headers.
 - Signed URLs include an expiring `sign` and `t` query parameter; use them immediately for `HEAD` and download.
