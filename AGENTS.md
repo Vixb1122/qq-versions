@@ -2,7 +2,7 @@
 
 ## Project overview
 
-This repository archives official QQ installers using Python and GitHub Actions. It checks official QQ configuration endpoints, obtains signed download links when required, compares versions with existing GitHub Releases, downloads installers, computes SHA256 hashes, and publishes release assets.
+This repository archives official QQ-NT for Windows installers using Python and GitHub Actions. It checks the official QQ configuration endpoint, obtains signed download links, compares versions with existing GitHub Releases, downloads installers, computes SHA256 hashes, and publishes release assets.
 
 - Python: `3.14` (see `.python-version`)
 - Dependency: `httpx` (see `pyproject.toml`)
@@ -20,8 +20,6 @@ python main.py
 
 # Process a single platform
 python main.py windows-nt
-python main.py linux
-python main.py macos
 
 # Syntax check
 python -m py_compile main.py
@@ -36,24 +34,18 @@ Platforms are defined in `PLATFORMS` in `main.py`:
 | Platform | Name | Version source | Artifacts |
 | --- | --- | --- | --- |
 | `windows-nt` | QQ-NT for Windows | `Windows.version` + `Windows.updateDate` | ARM64, x86, x64 exe |
-| `linux` | QQ for Linux | `Linux.version` + `Linux.updateDate` | AppImage, deb, rpm, LoongArch; MIPS when matching |
-| `macos` | QQ for macOS | Parsed from `macOS.downloadUrl` + `macOS.updateDate` | dmg |
 
 Important conventions:
 
-- For `windows-nt`, `linux`, and `macos`, append `updateDate` in `yyMMdd` format (without hyphens) to the version, e.g. `9.9.38.261216`.
-- `macos` extracts the version from the DMG URL, e.g. `QQ_7.0.6.dmg` -> `7.0.6`, then appends `updateDate` as above.
-- For `linux`, only keep links whose URL version matches `Linux.version`. Currently `mipsDownloadUrl` (`3.2.32`) differs from `Linux.version` (`3.2.36`) and is skipped.
-- Release tags distinguish platforms: `<platform>-v<version>`. Release titles use `<Name> Version <version>`.
-- Artifact filenames do NOT include the platform name. They start with uppercase `QQ_`:
-  - With suffix: `QQ_<version>_<suffix>` (e.g. `QQ_9.9.38.261216_x64.exe`)
-  - Without suffix: `QQ_<version><extension>` (e.g. `QQ_7.0.6.261216.dmg`)
+- Append `updateDate` in `yyMMdd` format (without hyphens) to `Windows.version`, e.g. `9.9.38.261216`.
+- Release tags are `v<version>` (no platform prefix), e.g. `v9.9.38.261216`. Release titles use `<Name> Version <version>`.
+- Artifact filenames do NOT include the platform name. They start with uppercase `QQ_`: `QQ_<version>_<suffix>` (e.g. `QQ_9.9.38.261216_x64.exe`).
 
 ## Network and request constraints
 
 Official endpoints:
 
-- Desktop config: `pcConfig.json` under `https://cdn-go.cn/qq-web/im.qq.com_new/latest/rainbow/`
+- Config: `pcConfig.json` under `https://cdn-go.cn/qq-web/im.qq.com_new/latest/rainbow/`
 - Signing endpoint: `https://im.qq.com/http2rpc/gotrpc/noauth/trpc.qqntv2.urlsign.UrlSign/GetSign`
 
 Keep request headers minimal:
@@ -65,13 +57,13 @@ Keep request headers minimal:
 
 ## Update detection and release flow
 
-`release_exists(platform, version)` checks GitHub for `GET /repos/{repo}/releases/tags/{platform}-v{version}`:
+`release_exists(version)` checks GitHub for `GET /repos/{repo}/releases/tags/v{version}`:
 
 - Repository comes from `GITHUB_REPOSITORY`, falling back to `Vixb1122/qq-versions`.
 - `GITHUB_TOKEN` is used as a bearer token when available.
 - HTTP 404 means the release is missing and should be built.
 - Existing tag means the job skips downloading and outputs `updated=false`.
-- `has_newer_release_date(platform, update_date)` lists releases and compares the config's `updateDate` (as `yyMMdd`) against the date suffix of existing tags for the same platform. If any tag is newer, the config is considered stale (e.g. expired CDN cache) and the job skips downloading, outputting `updated=false`.
+- `has_newer_release_date(update_date)` lists releases and compares the config's `updateDate` (as `yyMMdd`) against the date suffix of existing `v<version>` tags. If any tag is newer, the config is considered stale (e.g. expired CDN cache) and the job skips downloading, outputting `updated=false`.
 
 When building:
 
@@ -80,23 +72,21 @@ When building:
 3. Stream download to `build/` and compute SHA256 during download.
 4. Write `build/releaseNote.md`.
 5. Write `version` and `updated` to `GITHUB_OUTPUT` when running in Actions.
-6. `ncipollo/release-action` uploads `build/QQ_<version>*` using the tag/title from the matrix.
+6. `ncipollo/release-action` uploads `build/QQ_<version>*` using tag `v<version>` and the title from the matrix.
 
 ## Repository structure
 
-- `main.py`: all archive logic, platform selectors, version parsing, signing, hashing, release note generation.
-- `stats.py`: aggregates per-platform total and latest release download counts into `stats.json`.
-- `.github/workflows/release.yml`: runs every 6 hours; platform matrix and release upload.
-- `.github/workflows/stats.yml`: runs every 3 hours; updates `stats.json` and commits only when download counts change.
-- `README.md`, `README.zh-CN.md`: user-facing English and Chinese documentation, with dynamic download badges.
+- `main.py`: all archive logic, version parsing, signing, hashing, release note generation.
+- `.github/workflows/release.yml`: runs every 6 hours; release upload.
+- `README.md`, `README.zh-CN.md`: user-facing English and Chinese documentation, with download badges from shields.io GitHub Releases API (total and latest).
 - `pyproject.toml`, `.python-version`: Python project metadata and runtime version.
 - `LICENSE`: MIT license.
 
 ## Development guidance
 
 - Keep platform-specific differences in `PLATFORMS`; avoid duplicating download/release logic.
-- Artifact names must remain platform-neutral; only tags distinguish platforms.
+- Artifact names must remain platform-neutral; tags `v<version>` distinguish releases.
 - Avoid downloading multi-GB artifacts just to test parsing. For fast checks, mock `fetch_config`, `release_exists`, `get_signed_link`, `get_last_modified`, and `download_and_hash`, or inspect `resolve_assets(platform)`.
 - Do not add unnecessary dependencies; standard library parsing is preferred where sufficient.
 - `build/` is gitignored and may contain large files after local verification.
-- `build/releaseNote.md` uses a fixed filename; in `all` mode each platform overwrites it, while each GitHub Actions matrix job has its own runner/build directory.
+- `build/releaseNote.md` uses a fixed filename; each GitHub Actions run has its own runner/build directory.

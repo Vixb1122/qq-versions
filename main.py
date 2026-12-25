@@ -53,35 +53,6 @@ PLATFORMS = {
             {"url": ("Windows", "ntDownloadX64Url"), "suffix": "x64.exe"},
         ],
     },
-    "linux": {
-        "name": "QQ for Linux",
-        "config_url": PC_CONFIG_URL,
-        "version": ("Linux", "version"),
-        "update_date": ("Linux", "updateDate"),
-        "match_url_version": True,
-        "assets": [
-            {
-                "url": ("Linux", "x64DownloadUrl", "appimage"),
-                "suffix": "x64.AppImage",
-            },
-            {"url": ("Linux", "x64DownloadUrl", "deb"), "suffix": "x64.deb"},
-            {"url": ("Linux", "x64DownloadUrl", "rpm"), "suffix": "x64.rpm"},
-            {
-                "url": ("Linux", "loongarchDownloadUrl"),
-                "suffix": "loongarch64.deb",
-            },
-            {"url": ("Linux", "mipsDownloadUrl"), "suffix": "mips64el.deb"},
-        ],
-    },
-    "macos": {
-        "name": "QQ for macOS",
-        "config_url": PC_CONFIG_URL,
-        "version_from_url": True,
-        "update_date": ("macOS", "updateDate"),
-        "assets": [
-            {"url": ("macOS", "downloadUrl"), "suffix": ""},
-        ],
-    },
 }
 
 state = {
@@ -193,57 +164,25 @@ def fetch_config(config_url: str) -> dict:
         raise
 
 
-def extract_version_from_url(url: str) -> str:
-    file_name = Path(urlparse(url).path).name
-    match = re.search(r"QQ[_-]?(\d+(?:\.\d+)+)", file_name, re.IGNORECASE)
-    if not match:
-        match = re.search(r"(\d+(?:\.\d+)+)", file_name)
-    assert match, f"version not found in url: {url}"
-    return match.group(1)
-
-
 def resolve_assets(platform: str) -> tuple[str, list[dict]]:
     info = PLATFORMS[platform]
     log(f"resolve platform: {platform} ({info['name']})")
     config = fetch_config(info["config_url"])
-    versions = set()
+    config_version = get_by_path(config, info["version"])
+    assert config_version, "version not found"
+    update_date = get_by_path(config, info["update_date"])
+    assert update_date, "updateDate not found"
+    state["update_date"] = update_date
+
     assets = []
-
-    config_version = None
-    if not info.get("version_from_url"):
-        config_version = get_by_path(config, info["version"])
-        assert config_version, "version not found"
-
-    update_date = None
-    if info.get("update_date"):
-        update_date = get_by_path(config, info["update_date"])
-        assert update_date, "updateDate not found"
-    state["update_date"] = update_date or ""
-
     for asset in info["assets"]:
         raw_url = get_by_path(config, asset["url"])
         assert raw_url, f"download link not found: {asset['url']}"
-        if info.get("version_from_url"):
-            version = extract_version_from_url(raw_url)
-        else:
-            version = config_version
-            if info.get("match_url_version"):
-                url_version = extract_version_from_url(raw_url)
-                if url_version != config_version:
-                    log(
-                        f"skip mismatched link: {raw_url} "
-                        f"(version {url_version} != {config_version})"
-                    )
-                    continue
-        versions.add(version)
         assets.append({"raw_url": raw_url, "suffix": asset["suffix"]})
 
     assert assets, f"no matching assets found for {platform}"
-    assert len(versions) == 1, f"mixed versions found: {versions}"
-    version = versions.pop()
-    if update_date:
-        date_part = update_date.replace("-", "")[-6:]
-        version = f"{version}.{date_part}"
+    date_part = update_date.replace("-", "")[-6:]
+    version = f"{config_version}.{date_part}"
     log(
         f"resolved config: platform={platform} config_version={config_version} "
         f"update_date={update_date} final_version={version} "
@@ -297,8 +236,8 @@ def get_last_modified(url: str) -> datetime:
     return parsedate_to_datetime(time_text).astimezone(timezone.utc)
 
 
-def release_tag(platform: str, version: str) -> str:
-    return f"{platform}-v{version}"
+def release_tag(version: str) -> str:
+    return f"v{version}"
 
 
 def github_headers() -> dict[str, str]:
@@ -309,9 +248,9 @@ def github_headers() -> dict[str, str]:
     return headers
 
 
-def release_exists(platform: str, version: str) -> bool:
+def release_exists(version: str) -> bool:
     repo = os.getenv("GITHUB_REPOSITORY", "Vixb1122/qq-versions")
-    tag = release_tag(platform, version)
+    tag = release_tag(version)
 
     log(f"check release: repo={repo} tag={tag}")
     response = request_with_retry(
@@ -339,15 +278,14 @@ def parse_date_part(text: str) -> datetime | None:
         return None
 
 
-def has_newer_release_date(platform: str, update_date: str) -> bool:
+def has_newer_release_date(update_date: str) -> bool:
     repo = os.getenv("GITHUB_REPOSITORY", "Vixb1122/qq-versions")
     config_date = parse_date_part(update_date.replace("-", "")[-6:])
     assert config_date, f"invalid updateDate: {update_date}"
-    prefix = f"{platform}-v"
     headers = github_headers()
     page = 1
     while True:
-        log(f"list releases: repo={repo} platform={platform} page={page}")
+        log(f"list releases: repo={repo} page={page}")
         response = request_with_retry(
             "GET",
             f"https://api.github.com/repos/{repo}/releases",
@@ -363,13 +301,12 @@ def has_newer_release_date(platform: str, update_date: str) -> bool:
             if release.get("draft"):
                 continue
             tag = release.get("tag_name", "")
-            if not tag.startswith(prefix):
+            if not tag.startswith("v"):
                 continue
             tag_date = parse_date_part(tag.rsplit(".", 1)[-1])
             if tag_date and tag_date > config_date:
                 log(
-                    f"skip stale config: platform={platform} "
-                    f"config_date={update_date} newer_tag={tag}"
+                    f"skip stale config: config_date={update_date} newer_tag={tag}"
                 )
                 return True
         if len(batch) < 100:
@@ -531,13 +468,13 @@ def process_platform(platform: str, write_output: bool = True):
     state["version"] = version
     log(f"{platform}: version {version}")
 
-    if release_exists(platform, version):
+    if release_exists(version):
         log(f"{platform} version {version} is up to date")
         if write_output:
             write_github_output(False)
         return
 
-    if has_newer_release_date(platform, state["update_date"]):
+    if has_newer_release_date(state["update_date"]):
         if write_output:
             write_github_output(False)
         return

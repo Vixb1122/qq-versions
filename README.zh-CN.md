@@ -2,16 +2,13 @@
 
 [English](README.md) | [简体中文](README.zh-CN.md)
 
-[![Release](https://github.com/Vixb1122/qq-versions/actions/workflows/release.yml/badge.svg)](https://github.com/Vixb1122/qq-versions/actions/workflows/release.yml)
-[![Stats](https://github.com/Vixb1122/qq-versions/actions/workflows/stats.yml/badge.svg)](https://github.com/Vixb1122/qq-versions/actions/workflows/stats.yml)
+[![Release](https://github.com/Vixb1122/qq-versions/actions/workflows/release.yml/badge.svg)](https://github.com/Vixb1122/qq-versions/actions/workflows/release.yml) ![downloads@total](https://img.shields.io/github/downloads/Vixb1122/qq-versions/total?label=downloads%40total) ![downloads@latest](https://img.shields.io/github/downloads/Vixb1122/qq-versions/latest/total)
 
 项目使用 `GitHub Actions` **每 6 小时**自动检测更新，下载 QQ 最新版本安装包，并推送至仓库 [Releases](https://github.com/Vixb1122/qq-versions/releases)
 
 存档平台：
 
-- QQ-NT for Windows（x86、x64、ARM64） ![downloads@total](https://img.shields.io/badge/dynamic/json?label=downloads%40total&query=$.windows_nt.total&url=https://raw.githubusercontent.com/Vixb1122/qq-versions/main/stats.json&color=blue) ![downloads@latest](https://img.shields.io/badge/dynamic/json?label=downloads%40latest&query=$.windows_nt.latest&url=https://raw.githubusercontent.com/Vixb1122/qq-versions/main/stats.json&color=brightgreen)
-- QQ for Linux（AppImage、deb、rpm、LoongArch、MIPS） ![downloads@total](https://img.shields.io/badge/dynamic/json?label=downloads%40total&query=$.linux.total&url=https://raw.githubusercontent.com/Vixb1122/qq-versions/main/stats.json&color=blue) ![downloads@latest](https://img.shields.io/badge/dynamic/json?label=downloads%40latest&query=$.linux.latest&url=https://raw.githubusercontent.com/Vixb1122/qq-versions/main/stats.json&color=brightgreen)
-- QQ for macOS ![downloads@total](https://img.shields.io/badge/dynamic/json?label=downloads%40total&query=$.macos.total&url=https://raw.githubusercontent.com/Vixb1122/qq-versions/main/stats.json&color=blue) ![downloads@latest](https://img.shields.io/badge/dynamic/json?label=downloads%40latest&query=$.macos.latest&url=https://raw.githubusercontent.com/Vixb1122/qq-versions/main/stats.json&color=brightgreen)
+- QQ-NT for Windows（x86、x64、ARM64）
 
 版本信息来自 QQ 官方配置文件，下载链接在下载前会通过官方 `GetSign` 接口获取签名。
 
