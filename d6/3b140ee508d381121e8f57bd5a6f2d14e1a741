@@ -1,0 +1,28 @@
+pyproject.toml
+  s_df1578e6d176e2::t_336ad808d8478a 2,4
+main.py
+  s_df1578e6d176e2::t_3b21461c7acf1e 252,282
+README.zh-CN.md
+  s_df1578e6d176e2::t_44c84a7a7d06e5 5,7
+AGENTS.md
+  s_df1578e6d176e2::t_2e743be6a163e5 62
+README.md
+  s_df1578e6d176e2::t_a9ec82ac73dade 1
+  s_df1578e6d176e2::t_d7da4c46dd31a6 5,7
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.0",
+  "base_commit_sha": "d63b140ee508d381121e8f57bd5a6f2d14e1a741",
+  "prompts": {},
+  "sessions": {
+    "s_df1578e6d176e2": {
+      "agent_id": {
+        "tool": "codebuddy",
+        "id": "01a2aad9-9941-7e42-9d2f-ae413b957950",
+        "model": "hy4.1-flash"
+      },
+      "human_author": "jasonxue <jasonxue@tinnove.com.cn>"
+    }
+  }
+}
