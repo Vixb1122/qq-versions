@@ -2,9 +2,9 @@
 
 [English](README.md) | [简体中文](README.zh-CN.md)
 
-[![Release](https://github.com/Vixb1122/qq-versions/actions/workflows/release.yml/badge.svg)](https://github.com/Vixb1122/qq-versions/actions/workflows/release.yml) ![downloads@total](https://img.shields.io/github/downloads/Vixb1122/qq-versions/total?label=downloads%40total) ![downloads@latest](https://img.shields.io/github/downloads/Vixb1122/qq-versions/latest/total)
+[![Release](https://github.com/Vixb1122/qq-windows-versions/actions/workflows/release.yml/badge.svg)](https://github.com/Vixb1122/qq-windows-versions/actions/workflows/release.yml) ![downloads@total](https://img.shields.io/github/downloads/Vixb1122/qq-windows-versions/total?label=downloads%40total) ![downloads@latest](https://img.shields.io/github/downloads/Vixb1122/qq-windows-versions/latest/total)
 
-项目使用 `GitHub Actions` **每 6 小时**自动检测更新，下载 QQ 最新版本安装包，并推送至仓库 [Releases](https://github.com/Vixb1122/qq-versions/releases)
+项目使用 `GitHub Actions` **每 6 小时**自动检测更新，下载 QQ 最新版本安装包，并推送至仓库 [Releases](https://github.com/Vixb1122/qq-windows-versions/releases)
 
 存档平台：
 

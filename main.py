@@ -249,7 +249,7 @@ def github_headers() -> dict[str, str]:
 
 
 def release_exists(version: str) -> bool:
-    repo = os.getenv("GITHUB_REPOSITORY", "Vixb1122/qq-versions")
+    repo = os.getenv("GITHUB_REPOSITORY", "Vixb1122/qq-windows-versions")
     tag = release_tag(version)
 
     log(f"check release: repo={repo} tag={tag}")
@@ -279,7 +279,7 @@ def parse_date_part(text: str) -> datetime | None:
 
 
 def has_newer_release_date(update_date: str) -> bool:
-    repo = os.getenv("GITHUB_REPOSITORY", "Vixb1122/qq-versions")
+    repo = os.getenv("GITHUB_REPOSITORY", "Vixb1122/qq-windows-versions")
     config_date = parse_date_part(update_date.replace("-", "")[-6:])
     assert config_date, f"invalid updateDate: {update_date}"
     headers = github_headers()

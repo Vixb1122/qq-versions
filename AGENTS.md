@@ -59,7 +59,7 @@ Keep request headers minimal:
 
 `release_exists(version)` checks GitHub for `GET /repos/{repo}/releases/tags/v{version}`:
 
-- Repository comes from `GITHUB_REPOSITORY`, falling back to `Vixb1122/qq-versions`.
+- Repository comes from `GITHUB_REPOSITORY`, falling back to `Vixb1122/qq-windows-versions`.
 - `GITHUB_TOKEN` is used as a bearer token when available.
 - HTTP 404 means the release is missing and should be built.
 - Existing tag means the job skips downloading and outputs `updated=false`.
